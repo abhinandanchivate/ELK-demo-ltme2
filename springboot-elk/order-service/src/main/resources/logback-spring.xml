@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  logback-spring.xml — Order Service
+  ─────────────────────────────────────────────────────────────────────────────
+  Two appenders:
+    CONSOLE   — pretty JSON to stdout (useful for local dev / docker logs)
+    LOGSTASH  — raw JSON to Logstash over TCP (port 5044)
+
+  LogstashEncoder automatically promotes MDC entries (traceId, spanId) that
+  Brave injects into top-level JSON fields, giving Kibana full correlation.
+  ─────────────────────────────────────────────────────────────────────────────
+-->
+<configuration>
+
+    <!-- Pull spring.application.name into a Logback property -->
+    <springProperty scope="context" name="APP_NAME" source="spring.application.name"/>
+    <springProperty scope="context" name="LOGSTASH_HOST" source="logstash.host" defaultValue="logstash"/>
+    <springProperty scope="context" name="LOGSTASH_PORT" source="logstash.port" defaultValue="5044"/>
+
+    <!-- ── CONSOLE appender (human-readable in dev; JSON in prod) ── -->
+    <appender name="CONSOLE" class="ch.qos.logback.core.ConsoleAppender">
+        <encoder class="net.logstash.logback.encoder.LogstashEncoder">
+            <!-- Extra static fields in every log entry -->
+            <customFields>{"service":"${APP_NAME}","environment":"${SPRING_PROFILES_ACTIVE:-default}"}</customFields>
+            <!-- Include caller info for easier debugging -->
+            <includeCallerData>false</includeCallerData>
+        </encoder>
+    </appender>
+
+    <!-- ── LOGSTASH appender (TCP) ── -->
+    <appender name="LOGSTASH" class="net.logstash.logback.appender.LogstashTcpSocketAppender">
+        <destination>${LOGSTASH_HOST}:${LOGSTASH_PORT}</destination>
+        <!-- Reconnect automatically if Logstash is temporarily unavailable -->
+        <reconnectionDelay>5 seconds</reconnectionDelay>
+        <encoder class="net.logstash.logback.encoder.LogstashEncoder">
+            <customFields>{"service":"${APP_NAME}","environment":"${SPRING_PROFILES_ACTIVE:-default}"}</customFields>
+        </encoder>
+        <!-- Async wrapper to avoid blocking application threads on I/O -->
+        <queueSize>512</queueSize>
+    </appender>
+
+    <!-- ── Async wrapper around LOGSTASH for throughput ── -->
+    <appender name="ASYNC_LOGSTASH" class="ch.qos.logback.classic.AsyncAppender">
+        <appender-ref ref="LOGSTASH"/>
+        <queueSize>512</queueSize>
+        <discardingThreshold>0</discardingThreshold>
+        <neverBlock>true</neverBlock>
+    </appender>
+
+    <!-- ── Root logger ── -->
+    <root level="INFO">
+        <appender-ref ref="CONSOLE"/>
+        <appender-ref ref="ASYNC_LOGSTASH"/>
+    </root>
+
+    <!-- Service-specific logger at DEBUG -->
+    <logger name="com.example.orderservice" level="DEBUG" additivity="false">
+        <appender-ref ref="CONSOLE"/>
+        <appender-ref ref="ASYNC_LOGSTASH"/>
+    </logger>
+
+</configuration>

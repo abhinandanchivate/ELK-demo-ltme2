@@ -1,0 +1,36 @@
+server:
+  port: 8080
+
+spring:
+  application:
+    name: order-service
+
+# ── Inventory service base URL (overridden in docker-compose via env var) ──
+inventory:
+  service:
+    url: ${INVENTORY_SERVICE_URL:http://localhost:8081}
+
+# ── Actuator ────────────────────────────────────────────────────────────────
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics,prometheus
+  endpoint:
+    health:
+      show-details: always
+  # Brave tracing — 100 % sample rate so every request produces a trace
+  tracing:
+    sampling:
+      probability: 1.0
+
+# ── Logging ─────────────────────────────────────────────────────────────────
+# The pattern below embeds traceId and spanId populated by Brave into MDC.
+# These are also picked up by LogstashEncoder and emitted as top-level JSON
+# fields (see logback-spring.xml).
+logging:
+  pattern:
+    level: "%5p [${spring.application.name:-},%X{traceId:-},%X{spanId:-}]"
+  level:
+    root: INFO
+    com.example.orderservice: DEBUG

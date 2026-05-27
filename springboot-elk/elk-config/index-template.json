@@ -1,0 +1,25 @@
+{
+  "index_patterns": ["order-service-*", "inventory-service-*"],
+  "template": {
+    "settings": {
+      "number_of_shards": 1,
+      "number_of_replicas": 0,
+      "index.lifecycle.name": "spring-boot-logs-policy"
+    },
+    "mappings": {
+      "properties": {
+        "@timestamp":  { "type": "date" },
+        "service":     { "type": "keyword" },
+        "environment": { "type": "keyword" },
+        "log_level":   { "type": "keyword" },
+        "traceId":     { "type": "keyword" },
+        "spanId":      { "type": "keyword" },
+        "thread_name": { "type": "keyword" },
+        "logger_name": { "type": "keyword" },
+        "message":     { "type": "text",    "fields": { "raw": { "type": "keyword" } } },
+        "stack_trace": { "type": "text" },
+        "pipeline":    { "type": "keyword" }
+      }
+    }
+  }
+}
